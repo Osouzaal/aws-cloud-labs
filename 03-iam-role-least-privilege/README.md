@@ -6,7 +6,7 @@
 
 ## Objective
 
-Give an EC2 instance access to **one** S3 bucket, with **read-only** permissions, using an IAM role instead of access keys. Connect to the instance with **Session Manager** (no SSH, no key pair, no inbound ports) and prove the boundary: allowed actions work, everything else is denied.
+Give an EC2 instance access to **one** S3 bucket, with **read-only** permissions, using an IAM role instead of access keys. Connect to the instance with **Session Manager** (no SSH, no key pair, no inbound ports) and prove the boundary: allowed actions work, everything else is denied, and the denial is recorded in CloudTrail.
 
 ## Architecture
 
@@ -21,6 +21,9 @@ You (browser) ──► Session Manager (SSM) ──► EC2 "lab-iam" (no inboun
                                                │
                                                ▼
                                         S3 bucket "lab-bucket-iverson" (private)
+                                               │
+                                               ▼
+                                        CloudTrail (audit of the API calls)
 ```
 
 | Resource | Details |
@@ -59,6 +62,7 @@ Only two actions, scoped to a single bucket. `ListBucket` applies to the **bucke
 4. **Instance:** launched `lab-iam` with no key pair, no inbound security group rules, and the role attached as the instance profile.
 5. **Access:** connected through EC2 > Connect > **Session Manager**.
 6. **Tests:** verified the identity, ran the allowed actions, then ran the actions that must be denied.
+7. **Audit:** looked up the denied call in CloudTrail Event history.
 
 ## Commands
 
@@ -115,6 +119,14 @@ The denied calls fail with *"no identity-based policy allows the action"*: anyth
 
 ![Write denied](screenshots/05-s3-write-list-denied.png)
 
+### Audit trail: the denial recorded in CloudTrail
+
+![CloudTrail events](screenshots/06-cloudtrail-listbuckets.png)
+
+![CloudTrail event detail](screenshots/07-cloudtrail-detail.png)
+
+The denied `ListBuckets` call appears in CloudTrail Event history with `errorCode: AccessDenied` under `assumed-role/lab-ec2-s3-role`, which confirms the denial was recorded and attributed to the right role. It was logged in `us-east-1` even though the lab runs in `sa-east-1`, because `ListBuckets` is a global S3 call. The `root` entries are my own browsing in the S3 console. Object-level calls such as `GetObject` and `PutObject` are data events and are not logged unless a trail with S3 data events is enabled.
+
 ## Troubleshooting
 
 ### 1. Session Manager would not connect ("instance is not connected")
@@ -140,22 +152,24 @@ The denied calls fail with *"no identity-based policy allows the action"*: anyth
 | **Implicit deny** | Anything not explicitly allowed is denied, so `PutObject` and `ListAllMyBuckets` fail without any `Deny` statement |
 | **Bucket ARN vs object ARN** | `ListBucket` targets `arn:aws:s3:::bucket`, `GetObject` targets `arn:aws:s3:::bucket/*` |
 | **Session Manager** | Shell access without SSH, key pairs or inbound ports, controlled by IAM |
+| **CloudTrail** | Audit log of API calls. Management events are recorded by default, S3 object-level calls need data events enabled |
 
 ## Security and Cost
 
 - No access keys, no key pair, no inbound security group rules.
 - Bucket is private with encryption enabled.
 - Read-only access to a single bucket.
-- Cost is a few cents (`t3.micro` plus public IPv4 for under an hour).
-- Cleanup order: terminate the instance, empty and delete the bucket, then delete the role and the policy.
+- Cost is a few cents (`t3.micro` plus public IPv4 for under a couple of hours). CloudTrail Event history is free.
+- Cleanup order: terminate the instance, empty and delete the bucket, then delete the role and the policy. CloudTrail events remain available for 90 days after the resources are deleted.
 
 ## What I Learned
 
 - Roles give EC2 temporary credentials, so there are no static keys to manage.
 - How to scope a policy to one bucket and why bucket and object ARNs differ.
-- That `AccessDenied` is the evidence that no extra privilege is granted.
+- That `AccessDenied` is the evidence that no extra privilege is granted, and CloudTrail is where it is recorded.
 - How to reach an instance with Session Manager and no open ports.
 - How to tell an IAM denial from a local permission error before changing the wrong thing.
+- The difference between CloudTrail management events and data events.
 
 ---
 
@@ -167,7 +181,7 @@ The denied calls fail with *"no identity-based policy allows the action"*: anyth
 
 ## Objetivo
 
-Dar a uma instância EC2 acesso a **um único** bucket S3, somente leitura, usando uma role IAM em vez de chaves de acesso. Conectar na instância pelo **Session Manager** (sem SSH, sem par de chaves, sem portas de entrada) e provar o limite: o que é permitido funciona e todo o resto é negado.
+Dar a uma instância EC2 acesso a **um único** bucket S3, somente leitura, usando uma role IAM em vez de chaves de acesso. Conectar na instância pelo **Session Manager** (sem SSH, sem par de chaves, sem portas de entrada) e provar o limite: o que é permitido funciona, todo o resto é negado e a negação fica registrada no CloudTrail.
 
 ## Arquitetura
 
@@ -193,6 +207,7 @@ Apenas duas ações, restritas a um bucket. `ListBucket` vale para o ARN do **bu
 4. **Instância:** subi a `lab-iam` sem par de chaves, sem regras de entrada no security group e com a role como perfil de instância.
 5. **Acesso:** conectei por EC2 > Conectar > **Session Manager**.
 6. **Testes:** conferi a identidade, rodei as ações permitidas e depois as que devem ser negadas.
+7. **Auditoria:** procurei a chamada negada no Histórico de eventos do CloudTrail.
 
 ## Resultados
 
@@ -205,6 +220,10 @@ Apenas duas ações, restritas a um bucket. `ListBucket` vale para o ARN do **bu
 | `aws s3 ls` (todos os buckets) | `s3:ListAllMyBuckets` | ❌ `AccessDenied` |
 
 As chamadas negadas falham com *"no identity-based policy allows the action"*: tudo que não é permitido de forma explícita é negado por padrão. Os prints estão na seção em inglês.
+
+### Trilha de auditoria (CloudTrail)
+
+A chamada `ListBuckets` negada aparece no Histórico de eventos do CloudTrail com `errorCode: AccessDenied` sob `assumed-role/lab-ec2-s3-role`, confirmando que a negação foi registrada e atribuída à role correta. Ela foi registrada em `us-east-1`, embora o lab rode em `sa-east-1`, porque `ListBuckets` é uma chamada global do S3. Os registros `root` são a minha navegação no console do S3. Chamadas em objetos, como `GetObject` e `PutObject`, são eventos de dados e não são registradas sem uma trail com data events do S3.
 
 ## Troubleshooting
 
@@ -231,19 +250,21 @@ As chamadas negadas falham com *"no identity-based policy allows the action"*: t
 | **Negação implícita** | O que não é permitido é negado, então `PutObject` e `ListAllMyBuckets` falham sem nenhum `Deny` |
 | **ARN do bucket vs do objeto** | `ListBucket` usa `arn:aws:s3:::bucket`, `GetObject` usa `arn:aws:s3:::bucket/*` |
 | **Session Manager** | Acesso ao shell sem SSH, par de chaves ou portas de entrada, controlado por IAM |
+| **CloudTrail** | Registro de auditoria das chamadas de API. Eventos de gerenciamento são gravados por padrão, e chamadas em objetos do S3 exigem data events |
 
 ## Segurança e custo
 
 - Sem chaves de acesso, sem par de chaves, sem regras de entrada no security group.
 - Bucket privado e com criptografia.
 - Acesso somente leitura a um único bucket.
-- Custo de poucos centavos (`t3.micro` mais IPv4 público por menos de uma hora).
-- Ordem da limpeza: encerrar a instância, esvaziar e excluir o bucket, depois excluir a role e a policy.
+- Custo de poucos centavos (`t3.micro` mais IPv4 público por pouco tempo). O Histórico de eventos do CloudTrail é gratuito.
+- Ordem da limpeza: encerrar a instância, esvaziar e excluir o bucket, depois excluir a role e a policy. Os eventos do CloudTrail continuam disponíveis por 90 dias depois que os recursos são apagados.
 
 ## O que aprendi
 
 - Roles dão credenciais temporárias ao EC2, então não há chaves estáticas para gerenciar.
 - Como restringir uma policy a um bucket e por que o ARN do bucket e o do objeto são diferentes.
-- Que o `AccessDenied` é a evidência de que não há privilégio extra.
+- Que o `AccessDenied` é a evidência de que não há privilégio extra, e o CloudTrail é onde ele fica registrado.
 - Como acessar uma instância com Session Manager e nenhuma porta aberta.
 - Como diferenciar uma negação de IAM de um erro de permissão local antes de mexer no lugar errado.
+- A diferença entre eventos de gerenciamento e eventos de dados no CloudTrail.
