@@ -90,8 +90,8 @@ flowchart TB
 ![Route tables](screenshots/04-02-route-tables-criadas.png)
 
 ### Part 2 — Subnets
-1. **Rename** the existing `10.0.2.0/24` subnet to `lab-private` (pencil icon next to the name).
-2. **Create** `lab-public`: VPC `lab-vpc` (check the ID is *not* the default VPC), AZ `sa-east-1a`, CIDR `10.0.1.0/24`.
+1. **Create** `lab-public`: VPC `lab-vpc` (check the ID is *not* the default VPC), AZ `sa-east-1a`, IPv4 subnet CIDR `10.0.1.0/24` (type it in: the grey `10.0.0.0/20` is only a suggestion).
+2. **Create** `lab-private`: same VPC and AZ, CIDR `10.0.2.0/24`.
 3. **Auto-assign public IPv4:** select `lab-public` → Actions → *Edit subnet settings* → enable *auto-assign public IPv4*. On `lab-private` leave it **off**.
 
 - **Why:** two tiers in different CIDR blocks; auto-assign saves us from attaching a public IP manually every time an instance launches in the public tier.
@@ -191,8 +191,7 @@ ssh -A -i lab-key.pem ec2-user@<PUBLIC_IP_A>
 | Issue | Cause | Fix / lesson |
 |---|---|---|
 | Resources "invisible" to each other | Console was switched between `us-east-1` and `sa-east-1`; a stray VPC was created in Virginia | Everything must live in **one region**. Check the top-right corner constantly. |
-| Two subnets named `lab-public` | The pre-existing `10.0.2.0/24` subnet had the wrong name | Rename it to `lab-private` first, then create the real `lab-public`. |
-| Private instance B received a public IP | Auto-assign was enabled on the `10.0.2.0/24` subnet while it was still called `lab-public` | Disable auto-assign on `lab-private`, then stop/start B (private IP stays). Naming order matters. B still had **no internet**: a public IP without a route is useless — again, public = route table. |
+| Private instance B received a public IP | Auto-assign public IPv4 was enabled on the `10.0.2.0/24` (private) subnet by mistake | Disable auto-assign on `lab-private`, then stop/start B (private IP stays). Always check which subnet is selected before editing its settings. B still had **no internet**: a public IP without a route is useless — again, public = route table. |
 | `Could not resolve hostname ip_publico_da_a` | I pasted the placeholder instead of the real IP | Replace placeholders before running. |
 | `Unprotected private key file` risk | `chmod` does nothing on Windows drives (`/mnt/c`) | Copy the `.pem` to the Linux home (`~`) and `chmod 400`. |
 | PowerShell asks about script execution on `curl` | `curl` in PowerShell is an alias of `Invoke-WebRequest` | Answer yes, or use `curl.exe` / `-UseBasicParsing`. |
@@ -313,8 +312,8 @@ flowchart TB
 ![Route tables](screenshots/04-02-route-tables-criadas.png)
 
 ### Parte 2 — Sub-redes
-1. **Renomear** a sub-rede `10.0.2.0/24` existente para `lab-private` (lápis ao lado do nome).
-2. **Criar** a `lab-public`: VPC `lab-vpc` (confira que o ID **não** é o da VPC padrão), AZ `sa-east-1a`, CIDR `10.0.1.0/24`.
+1. **Criar** a `lab-public`: VPC `lab-vpc` (confira que o ID **não** é o da VPC padrão), AZ `sa-east-1a`, CIDR IPv4 da sub-rede `10.0.1.0/24` (digite: o `10.0.0.0/20` em cinza é só sugestão).
+2. **Criar** a `lab-private`: mesma VPC e AZ, CIDR `10.0.2.0/24`.
 3. **IPv4 público automático:** selecione a `lab-public` → Ações → *Editar configurações da sub-rede* → habilite. Na `lab-private` deixe **desligado**.
 
 - **Por quê:** duas camadas em blocos CIDR diferentes; o auto-assign evita anexar IP público manualmente a cada instância lançada na camada pública.
@@ -414,8 +413,7 @@ O `-A` encaminha a *autenticação* (não o arquivo), então o `.pem` nunca é c
 | Problema | Causa | Correção / lição |
 |---|---|---|
 | Recursos "invisíveis" entre si | O console alternou entre `us-east-1` e `sa-east-1`; foi criada uma VPC solta na Virgínia | Tudo precisa estar em **uma região só**. Confira o canto superior direito sempre. |
-| Duas sub-redes chamadas `lab-public` | A sub-rede `10.0.2.0/24` pré-existente estava com o nome errado | Renomear para `lab-private` primeiro e só depois criar a `lab-public` de verdade. |
-| A instância privada B recebeu IP público | O auto-assign foi habilitado na sub-rede `10.0.2.0/24` quando ela ainda se chamava `lab-public` | Desabilitar o auto-assign na `lab-private` e dar stop/start na B (o IP privado se mantém). A ordem dos nomes importa. A B continuou **sem internet**: IP público sem rota não serve para nada — de novo, público = route table. |
+| A instância privada B recebeu IP público | O auto-assign foi habilitado por engano na sub-rede `10.0.2.0/24` (a privada) | Desabilitar o auto-assign na `lab-private` e dar stop/start na B (o IP privado se mantém). Sempre confira qual sub-rede está selecionada antes de editar as configurações. A B continuou **sem internet**: IP público sem rota não serve para nada — de novo, público = route table. |
 | `Could not resolve hostname ip_publico_da_a` | Colei o placeholder em vez do IP real | Trocar os placeholders antes de rodar. |
 | Risco de `Unprotected private key file` | `chmod` não funciona em discos do Windows (`/mnt/c`) | Copiar o `.pem` para a home do Linux (`~`) e `chmod 400`. |
 | PowerShell pergunta sobre execução de script no `curl` | `curl` no PowerShell é alias de `Invoke-WebRequest` | Responder sim, ou usar `curl.exe` / `-UseBasicParsing`. |
