@@ -218,7 +218,6 @@ ssh -A -i lab-key.pem ec2-user@<PUBLIC_IP_A>
 
 ## 9. Security and cost notes
 - **Never commit the `.pem`** (`*.pem` must be in `.gitignore`).
-- Blur the **AWS account ID** and **public IPs** in screenshots before publishing.
 - Public IPv4 addresses, NAT Gateways and Reachability Analyzer cost money; always clean up and check Billing.
 
 ## 10. Screenshots index
@@ -440,7 +439,6 @@ O `-A` encaminha a *autenticação* (não o arquivo), então o `.pem` nunca é c
 
 ## 9. Notas de segurança e custo
 - **Nunca suba o `.pem`** (`*.pem` precisa estar no `.gitignore`).
-- Borre o **ID da conta AWS** e os **IPs públicos** nos prints antes de publicar.
 - IPv4 público, NAT Gateway e Reachability Analyzer custam dinheiro; limpe tudo e confira o Billing.
 
 ## 10. Índice de prints
